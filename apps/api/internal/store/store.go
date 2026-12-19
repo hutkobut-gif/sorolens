@@ -289,10 +289,61 @@ func ValidContractSort(col string) bool {
 
 // DeliveryStore is the read/write surface for webhook delivery records
 // (issue #828).
+// Delivery status classes accepted by ListDeliveriesByStatusClass (issue #1000).
+const (
+	DeliveryStatusClass2xx  = "2xx"
+	DeliveryStatusClass3xx  = "3xx"
+	DeliveryStatusClass4xx  = "4xx"
+	DeliveryStatusClass5xx  = "5xx"
+	DeliveryStatusClassNone = "none"
+)
+
+// ValidDeliveryStatusClass reports whether c is a supported delivery status
+// class. The empty string (no filter) is not a class.
+func ValidDeliveryStatusClass(c string) bool {
+	switch c {
+	case DeliveryStatusClass2xx, DeliveryStatusClass3xx, DeliveryStatusClass4xx, DeliveryStatusClass5xx, DeliveryStatusClassNone:
+		return true
+	}
+	return false
+}
+
+// DeliveryMatchesStatusClass reports whether a recorded response status (nil
+// when the attempt got no response, e.g. a transport failure) belongs to the
+// given class. An empty class matches everything.
+func DeliveryMatchesStatusClass(status *int, c string) bool {
+	if c == "" {
+		return true
+	}
+	if c == DeliveryStatusClassNone {
+		return status == nil
+	}
+	if status == nil || !ValidDeliveryStatusClass(c) {
+		return false
+	}
+	switch c {
+	case DeliveryStatusClass2xx:
+		return *status >= 200 && *status < 300
+	case DeliveryStatusClass3xx:
+		return *status >= 300 && *status < 400
+	case DeliveryStatusClass4xx:
+		return *status >= 400 && *status < 500
+	case DeliveryStatusClass5xx:
+		return *status >= 500 && *status < 600
+	}
+	return false
+}
+
 type DeliveryStore interface {
 	// ListDeliveries returns deliveries for a subscription, newest first.
 	// cursor is opaque; pass "" for the first page.
 	ListDeliveries(ctx context.Context, subscriptionID, cursor string, limit int) ([]WebhookDelivery, string, error)
+
+	// ListDeliveriesByStatusClass is ListDeliveries restricted to one HTTP
+	// response class before pagination (issue #1000). statusClass is one of
+	// DeliveryStatusClass* ("2xx".."5xx", or "none" for attempts that got no
+	// response). An empty class behaves exactly like ListDeliveries.
+	ListDeliveriesByStatusClass(ctx context.Context, subscriptionID, cursor string, limit int, statusClass string) ([]WebhookDelivery, string, error)
 
 	// GetDelivery returns one delivery by id, or ErrNotFound.
 	GetDelivery(ctx context.Context, id string) (WebhookDelivery, error)

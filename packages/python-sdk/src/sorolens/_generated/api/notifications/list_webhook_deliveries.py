@@ -10,6 +10,9 @@ from ...models.error import Error
 from ...models.list_webhook_deliveries_response_200 import (
     ListWebhookDeliveriesResponse200,
 )
+from ...models.list_webhook_deliveries_status_class import (
+    ListWebhookDeliveriesStatusClass,
+)
 from ...models.role_error import RoleError
 from ...types import UNSET, Response, Unset
 
@@ -19,6 +22,7 @@ def _get_kwargs(
     *,
     cursor: str | Unset = UNSET,
     limit: int | Unset = 50,
+    status_class: ListWebhookDeliveriesStatusClass | Unset = UNSET,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
@@ -26,6 +30,12 @@ def _get_kwargs(
     params["cursor"] = cursor
 
     params["limit"] = limit
+
+    json_status_class: str | Unset = UNSET
+    if not isinstance(status_class, Unset):
+        json_status_class = status_class.value
+
+    params["status_class"] = json_status_class
 
     params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
@@ -86,6 +96,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     cursor: str | Unset = UNSET,
     limit: int | Unset = 50,
+    status_class: ListWebhookDeliveriesStatusClass | Unset = UNSET,
 ) -> Response[Error | ListWebhookDeliveriesResponse200 | RoleError]:
     """List webhook deliveries for a subscription
 
@@ -97,6 +108,7 @@ def sync_detailed(
         id (str):
         cursor (str | Unset):
         limit (int | Unset):  Default: 50.
+        status_class (ListWebhookDeliveriesStatusClass | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -110,6 +122,7 @@ def sync_detailed(
         id=id,
         cursor=cursor,
         limit=limit,
+        status_class=status_class,
     )
 
     response = client.get_httpx_client().request(
@@ -125,6 +138,7 @@ def sync(
     client: AuthenticatedClient,
     cursor: str | Unset = UNSET,
     limit: int | Unset = 50,
+    status_class: ListWebhookDeliveriesStatusClass | Unset = UNSET,
 ) -> Error | ListWebhookDeliveriesResponse200 | RoleError | None:
     """List webhook deliveries for a subscription
 
@@ -136,6 +150,7 @@ def sync(
         id (str):
         cursor (str | Unset):
         limit (int | Unset):  Default: 50.
+        status_class (ListWebhookDeliveriesStatusClass | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -150,6 +165,7 @@ def sync(
         client=client,
         cursor=cursor,
         limit=limit,
+        status_class=status_class,
     ).parsed
 
 
@@ -159,6 +175,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     cursor: str | Unset = UNSET,
     limit: int | Unset = 50,
+    status_class: ListWebhookDeliveriesStatusClass | Unset = UNSET,
 ) -> Response[Error | ListWebhookDeliveriesResponse200 | RoleError]:
     """List webhook deliveries for a subscription
 
@@ -170,6 +187,7 @@ async def asyncio_detailed(
         id (str):
         cursor (str | Unset):
         limit (int | Unset):  Default: 50.
+        status_class (ListWebhookDeliveriesStatusClass | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -183,6 +201,7 @@ async def asyncio_detailed(
         id=id,
         cursor=cursor,
         limit=limit,
+        status_class=status_class,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -196,6 +215,7 @@ async def asyncio(
     client: AuthenticatedClient,
     cursor: str | Unset = UNSET,
     limit: int | Unset = 50,
+    status_class: ListWebhookDeliveriesStatusClass | Unset = UNSET,
 ) -> Error | ListWebhookDeliveriesResponse200 | RoleError | None:
     """List webhook deliveries for a subscription
 
@@ -207,6 +227,7 @@ async def asyncio(
         id (str):
         cursor (str | Unset):
         limit (int | Unset):  Default: 50.
+        status_class (ListWebhookDeliveriesStatusClass | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -222,5 +243,6 @@ async def asyncio(
             client=client,
             cursor=cursor,
             limit=limit,
+            status_class=status_class,
         )
     ).parsed

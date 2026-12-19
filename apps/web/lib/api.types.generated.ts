@@ -10289,6 +10289,13 @@ export interface operations {
         /** @description Opaque pagination cursor from a previous response. */
         cursor?: components["parameters"]["Cursor"];
         limit?: number;
+        /**
+         * @description Optional filter by HTTP response class, applied before
+         *     pagination. `none` selects attempts that received no response,
+         *     such as transport failures. An unsupported value returns 422
+         *     (issue #1000).
+         */
+        status_class?: "2xx" | "3xx" | "4xx" | "5xx" | "none";
       };
       header?: never;
       path: {

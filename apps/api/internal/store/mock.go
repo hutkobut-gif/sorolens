@@ -1824,17 +1824,40 @@ func (m *MockStore) GetContractToken(_ context.Context, contractID string) (Toke
 
 // ---- DeliveryStore ----------------------------------------------------------
 
-func (m *MockStore) ListDeliveries(_ context.Context, subscriptionID, cursor string, limit int) ([]WebhookDelivery, string, error) {
+func (m *MockStore) ListDeliveries(ctx context.Context, subscriptionID, cursor string, limit int) ([]WebhookDelivery, string, error) {
+	return m.ListDeliveriesByStatusClass(ctx, subscriptionID, cursor, limit, "")
+}
+
+func (m *MockStore) ListDeliveriesByStatusClass(_ context.Context, subscriptionID, cursor string, limit int, statusClass string) ([]WebhookDelivery, string, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
+	}
+	// Mirror postgres: the cursor is a delivery id, and the next page holds
+	// rows strictly older than that row by (created_at, id).
+	var cursorRow *WebhookDelivery
+	if cursor != "" {
+		for i := range m.deliveries {
+			if m.deliveries[i].ID == cursor {
+				cursorRow = &m.deliveries[i]
+				break
+			}
+		}
 	}
 	var out []WebhookDelivery
 	for _, d := range m.deliveries {
 		if d.SubscriptionID != subscriptionID {
 			continue
 		}
-		if cursor != "" && d.ID >= cursor {
+		// Filter by status class before pagination, mirroring postgres.
+		if !DeliveryMatchesStatusClass(d.ResponseStatus, statusClass) {
 			continue
+		}
+		if cursorRow != nil {
+			older := d.CreatedAt.Before(cursorRow.CreatedAt) ||
+				(d.CreatedAt.Equal(cursorRow.CreatedAt) && d.ID < cursorRow.ID)
+			if !older {
+				continue
+			}
 		}
 		out = append(out, d)
 	}

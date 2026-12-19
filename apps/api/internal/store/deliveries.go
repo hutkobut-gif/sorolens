@@ -32,6 +32,29 @@ func scanDelivery(row pgx.Row) (WebhookDelivery, error) {
 }
 
 func (s *postgresStore) ListDeliveries(ctx context.Context, subscriptionID, cursor string, limit int) ([]WebhookDelivery, string, error) {
+	return s.ListDeliveriesByStatusClass(ctx, subscriptionID, cursor, limit, "")
+}
+
+// deliveryStatusClassSQL returns the WHERE fragment for a status class. The
+// fragments are constant strings selected by a validated class, never built
+// from user input.
+func deliveryStatusClassSQL(statusClass string) string {
+	switch statusClass {
+	case DeliveryStatusClass2xx:
+		return " AND response_status >= 200 AND response_status < 300"
+	case DeliveryStatusClass3xx:
+		return " AND response_status >= 300 AND response_status < 400"
+	case DeliveryStatusClass4xx:
+		return " AND response_status >= 400 AND response_status < 500"
+	case DeliveryStatusClass5xx:
+		return " AND response_status >= 500 AND response_status < 600"
+	case DeliveryStatusClassNone:
+		return " AND response_status IS NULL"
+	}
+	return ""
+}
+
+func (s *postgresStore) ListDeliveriesByStatusClass(ctx context.Context, subscriptionID, cursor string, limit int, statusClass string) ([]WebhookDelivery, string, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -39,7 +62,8 @@ func (s *postgresStore) ListDeliveries(ctx context.Context, subscriptionID, curs
 		SELECT `+deliveryColumns+`
 		FROM webhook_deliveries
 		WHERE subscription_id = $1
-		  AND ($2 = '' OR created_at < (SELECT created_at FROM webhook_deliveries WHERE id = $2))
+		  AND ($2 = '' OR created_at < (SELECT created_at FROM webhook_deliveries WHERE id = $2))`+
+		deliveryStatusClassSQL(statusClass)+`
 		ORDER BY created_at DESC, id DESC
 		LIMIT $3`,
 		subscriptionID, cursor, limit+1,

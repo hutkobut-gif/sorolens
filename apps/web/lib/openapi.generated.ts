@@ -3549,6 +3549,14 @@ export const generatedOpenApiDocument: OpenAPIDocument = {
             type: "integer",
             default: "50",
           },
+          {
+            name: "status_class",
+            in: "query",
+            required: false,
+            description:
+              "Optional filter by HTTP response class, applied before\npagination. `none` selects attempts that received no response,\nsuch as transport failures. An unsupported value returns 422\n(issue #1000).\n",
+            type: "string",
+          },
         ],
       },
     },
