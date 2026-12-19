@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from ..models.compare_contract_entry_health_components import (
         CompareContractEntryHealthComponents,
     )
+    from ..models.compare_freshness import CompareFreshness
 
 
 T = TypeVar("T", bound="CompareContractEntry")
@@ -41,6 +42,12 @@ class CompareContractEntry:
         health_components (CompareContractEntryHealthComponents | Unset): Latest component scores. Omitted when health
             has not yet been computed.
         error (str | Unset):
+        freshness (CompareFreshness | Unset): Per-contract data freshness, present only when `freshness=true` is
+            requested on GET /api/v1/compare. `gap_ledgers` is
+            `reference_ledger - last_synced_ledger` (0 for the freshest contract
+            on that network). Contracts are only compared with others on the same
+            network. Entries without a known sync point report `status: unknown`
+            with a null `gap_ledgers` and never influence the reference.
     """
 
     id: str
@@ -58,6 +65,7 @@ class CompareContractEntry:
     health_score: int | None | Unset = UNSET
     health_components: CompareContractEntryHealthComponents | Unset = UNSET
     error: str | Unset = UNSET
+    freshness: CompareFreshness | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -100,6 +108,10 @@ class CompareContractEntry:
 
         error = self.error
 
+        freshness: dict[str, Any] | Unset = UNSET
+        if not isinstance(self.freshness, Unset):
+            freshness = self.freshness.to_dict()
+
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
@@ -124,6 +136,8 @@ class CompareContractEntry:
             field_dict["health_components"] = health_components
         if error is not UNSET:
             field_dict["error"] = error
+        if freshness is not UNSET:
+            field_dict["freshness"] = freshness
 
         return field_dict
 
@@ -135,6 +149,7 @@ class CompareContractEntry:
         from ..models.compare_contract_entry_health_components import (
             CompareContractEntryHealthComponents,
         )
+        from ..models.compare_freshness import CompareFreshness
 
         d = dict(src_dict)
         id = d.pop("id")
@@ -188,6 +203,13 @@ class CompareContractEntry:
 
         error = d.pop("error", UNSET)
 
+        _freshness = d.pop("freshness", UNSET)
+        freshness: CompareFreshness | Unset
+        if isinstance(_freshness, Unset):
+            freshness = UNSET
+        else:
+            freshness = CompareFreshness.from_dict(_freshness)
+
         compare_contract_entry = cls(
             id=id,
             network=network,
@@ -204,6 +226,7 @@ class CompareContractEntry:
             health_score=health_score,
             health_components=health_components,
             error=error,
+            freshness=freshness,
         )
 
         compare_contract_entry.additional_properties = d

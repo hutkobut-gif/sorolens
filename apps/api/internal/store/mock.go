@@ -1036,6 +1036,8 @@ func (m *MockStore) GetContractStats(_ context.Context, contractID, window strin
 			cs.StorageCount++
 		}
 	}
+	// Mirror postgres: COALESCE((SELECT last_ledger FROM sync_state ...), 0).
+	cs.LastSyncedLedger = m.syncStates[contractID].LastLedger
 	return cs, nil
 }
 

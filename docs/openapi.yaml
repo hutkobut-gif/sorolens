@@ -5318,6 +5318,16 @@ paths:
             type: string
             enum: [24h, 7d, 30d]
             default: 24h
+        - name: freshness
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: |
+            When true, each contract entry includes an opt-in `freshness`
+            object measuring how far its synced ledger lags behind the
+            freshest comparable contract on the same network (issue #994).
       responses:
         "200":
           description: Comparison, one entry per requested contract in request order.
@@ -9956,6 +9966,31 @@ components:
                 format: int64
         error:
           type: string
+        freshness:
+          $ref: "#/components/schemas/CompareFreshness"
+
+    CompareFreshness:
+      type: object
+      description: |
+        Per-contract data freshness, present only when `freshness=true` is
+        requested on GET /api/v1/compare. `gap_ledgers` is
+        `reference_ledger - last_synced_ledger` (0 for the freshest contract
+        on that network). Contracts are only compared with others on the same
+        network. Entries without a known sync point report `status: unknown`
+        with a null `gap_ledgers` and never influence the reference.
+      required: [status, gap_ledgers, reference_ledger]
+      properties:
+        status:
+          type: string
+          enum: [known, unknown]
+        gap_ledgers:
+          type: integer
+          format: int64
+          nullable: true
+        reference_ledger:
+          type: integer
+          format: int64
+          nullable: true
 
     AlertSubscription:
       type: object

@@ -36,10 +36,85 @@ type compareContractEntry struct {
 	HealthComponents *healthComponents    `json:"health_components,omitempty"`
 	LastSyncedLedger uint32               `json:"last_synced_ledger"`
 	EventVolume      []compareVolumePoint `json:"event_volume"`
+	// Freshness is present only when the caller opts in with ?freshness=true
+	// (issue #994).
+	Freshness *compareFreshness `json:"freshness,omitempty"`
 	// Error is set when one contract's lookups failed while the rest of the
 	// comparison still succeeded. A single bad contract never fails the whole
 	// request.
 	Error string `json:"error,omitempty"`
+}
+
+// compareFreshness reports how far a contract's synced ledger lags behind the
+// freshest comparable contract on the same network in the same response.
+// Status is "known" when the gap was computed and "unknown" when the contract
+// has no usable sync point (or its lookups failed). Unknown entries are kept
+// separate: they never set the reference ledger and never receive a gap.
+type compareFreshness struct {
+	Status string `json:"status"`
+	// GapLedgers is reference_ledger - last_synced_ledger (0 for the freshest
+	// contract). Null when the sync point is unknown.
+	GapLedgers *int64 `json:"gap_ledgers"`
+	// ReferenceLedger is the highest known synced ledger among comparable
+	// contracts on the same network. Null when no comparable contract on that
+	// network has a known sync point.
+	ReferenceLedger *int64 `json:"reference_ledger"`
+}
+
+const (
+	freshnessKnown   = "known"
+	freshnessUnknown = "unknown"
+)
+
+// parseFreshnessOptIn reads the optional ?freshness= flag. Absent or empty
+// means disabled so existing responses are unchanged.
+func parseFreshnessOptIn(raw string) (bool, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "":
+		return false, true
+	case "true", "1":
+		return true, true
+	case "false", "0":
+		return false, true
+	default:
+		return false, false
+	}
+}
+
+// compareFreshnessKnown reports whether an entry has a usable sync point.
+// last_synced_ledger is 0 when the indexer has no sync_state row, and an entry
+// whose lookups failed or that is not tracked has no comparable sync point.
+func compareFreshnessKnown(e compareContractEntry) bool {
+	return e.Error == "" && e.Tracked && e.LastSyncedLedger > 0
+}
+
+// applyCompareFreshness fills Freshness on every entry. The reference ledger
+// is computed per network so contracts indexed on different networks (whose
+// ledger sequences are independent) are never compared with each other.
+func applyCompareFreshness(entries []compareContractEntry) {
+	freshest := make(map[string]int64)
+	for _, e := range entries {
+		if !compareFreshnessKnown(e) {
+			continue
+		}
+		if cur, ok := freshest[e.Network]; !ok || int64(e.LastSyncedLedger) > cur {
+			freshest[e.Network] = int64(e.LastSyncedLedger)
+		}
+	}
+	for i := range entries {
+		e := &entries[i]
+		f := &compareFreshness{Status: freshnessUnknown}
+		if ref, ok := freshest[e.Network]; ok {
+			refCopy := ref
+			f.ReferenceLedger = &refCopy
+			if compareFreshnessKnown(*e) {
+				gap := ref - int64(e.LastSyncedLedger)
+				f.GapLedgers = &gap
+				f.Status = freshnessKnown
+			}
+		}
+		e.Freshness = f
+	}
 }
 
 type compareResponse struct {
@@ -92,7 +167,7 @@ func parseCompareIDs(raw string) ([]string, bool) {
 	return ids, true
 }
 
-// CompareContracts handles GET /api/v1/compare?ids=A,B&window=7d.
+// CompareContracts handles GET /api/v1/compare?ids=A,B&window=7d&freshness=true.
 //
 // It fans out to the same per-contract queries the contract detail page uses
 // (GetContract, GetContractStats, RecentHourlyActivity,
@@ -107,6 +182,12 @@ func (h *Handler) CompareContracts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	window, hours := compareWindow(strings.TrimSpace(r.URL.Query().Get("window")))
+	withFreshness, ok := parseFreshnessOptIn(r.URL.Query().Get("freshness"))
+	if !ok {
+		writeError(w, r, http.StatusUnprocessableEntity, CodeInvalidInput,
+			"freshness must be true or false")
+		return
+	}
 
 	// Fan out in parallel: each contract issues independent reads, so the
 	// wall-clock cost stays close to the slowest single contract instead of
@@ -122,6 +203,10 @@ func (h *Handler) CompareContracts(w http.ResponseWriter, r *http.Request) {
 		}(i, id)
 	}
 	wg.Wait()
+
+	if withFreshness {
+		applyCompareFreshness(entries)
+	}
 
 	writeJSON(w, http.StatusOK, compareResponse{Window: window, Contracts: entries})
 }

@@ -15,6 +15,7 @@ def _get_kwargs(
     *,
     ids: str,
     window: CompareContractsWindow | Unset = CompareContractsWindow.VALUE_0,
+    freshness: bool | Unset = False,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
@@ -26,6 +27,8 @@ def _get_kwargs(
         json_window = window.value
 
     params["window"] = json_window
+
+    params["freshness"] = freshness
 
     params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
@@ -73,12 +76,14 @@ def sync_detailed(
     client: AuthenticatedClient,
     ids: str,
     window: CompareContractsWindow | Unset = CompareContractsWindow.VALUE_0,
+    freshness: bool | Unset = False,
 ) -> Response[CompareResponse | Error]:
     """Compare up to four contracts side by side
 
     Args:
         ids (str):
         window (CompareContractsWindow | Unset):  Default: CompareContractsWindow.VALUE_0.
+        freshness (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -91,6 +96,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         ids=ids,
         window=window,
+        freshness=freshness,
     )
 
     response = client.get_httpx_client().request(
@@ -105,12 +111,14 @@ def sync(
     client: AuthenticatedClient,
     ids: str,
     window: CompareContractsWindow | Unset = CompareContractsWindow.VALUE_0,
+    freshness: bool | Unset = False,
 ) -> CompareResponse | Error | None:
     """Compare up to four contracts side by side
 
     Args:
         ids (str):
         window (CompareContractsWindow | Unset):  Default: CompareContractsWindow.VALUE_0.
+        freshness (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -124,6 +132,7 @@ def sync(
         client=client,
         ids=ids,
         window=window,
+        freshness=freshness,
     ).parsed
 
 
@@ -132,12 +141,14 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     ids: str,
     window: CompareContractsWindow | Unset = CompareContractsWindow.VALUE_0,
+    freshness: bool | Unset = False,
 ) -> Response[CompareResponse | Error]:
     """Compare up to four contracts side by side
 
     Args:
         ids (str):
         window (CompareContractsWindow | Unset):  Default: CompareContractsWindow.VALUE_0.
+        freshness (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -150,6 +161,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         ids=ids,
         window=window,
+        freshness=freshness,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -162,12 +174,14 @@ async def asyncio(
     client: AuthenticatedClient,
     ids: str,
     window: CompareContractsWindow | Unset = CompareContractsWindow.VALUE_0,
+    freshness: bool | Unset = False,
 ) -> CompareResponse | Error | None:
     """Compare up to four contracts side by side
 
     Args:
         ids (str):
         window (CompareContractsWindow | Unset):  Default: CompareContractsWindow.VALUE_0.
+        freshness (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -182,5 +196,6 @@ async def asyncio(
             client=client,
             ids=ids,
             window=window,
+            freshness=freshness,
         )
     ).parsed

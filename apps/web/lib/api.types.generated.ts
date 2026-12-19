@@ -4711,6 +4711,23 @@ export interface components {
         count: number;
       }[];
       error?: string;
+      freshness?: components["schemas"]["CompareFreshness"];
+    };
+    /**
+     * @description Per-contract data freshness, present only when `freshness=true` is
+     *     requested on GET /api/v1/compare. `gap_ledgers` is
+     *     `reference_ledger - last_synced_ledger` (0 for the freshest contract
+     *     on that network). Contracts are only compared with others on the same
+     *     network. Entries without a known sync point report `status: unknown`
+     *     with a null `gap_ledgers` and never influence the reference.
+     */
+    CompareFreshness: {
+      /** @enum {string} */
+      status: "known" | "unknown";
+      /** Format: int64 */
+      gap_ledgers: number | null;
+      /** Format: int64 */
+      reference_ledger: number | null;
     };
     /**
      * @description A notification channel subscribed to a contract's alerts. Secrets are
@@ -9738,6 +9755,12 @@ export interface operations {
         /** @description 1 to 4 comma-separated contract IDs. */
         ids: string;
         window?: "24h" | "7d" | "30d";
+        /**
+         * @description When true, each contract entry includes an opt-in `freshness`
+         *     object measuring how far its synced ledger lags behind the
+         *     freshest comparable contract on the same network (issue #994).
+         */
+        freshness?: boolean;
       };
       header?: never;
       path?: never;

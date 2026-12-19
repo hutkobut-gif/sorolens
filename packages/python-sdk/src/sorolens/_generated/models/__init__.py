@@ -29,6 +29,8 @@ from .compare_contract_entry_health_components import (
     CompareContractEntryHealthComponents,
 )
 from .compare_contracts_window import CompareContractsWindow
+from .compare_freshness import CompareFreshness
+from .compare_freshness_status import CompareFreshnessStatus
 from .compare_response import CompareResponse
 from .compare_response_window import CompareResponseWindow
 from .contract import Contract
@@ -446,6 +448,8 @@ __all__ = (
     "CompareContractEntryEventVolumeItem",
     "CompareContractEntryHealthComponents",
     "CompareContractsWindow",
+    "CompareFreshness",
+    "CompareFreshnessStatus",
     "CompareResponse",
     "CompareResponseWindow",
     "Contract",

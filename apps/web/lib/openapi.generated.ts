@@ -3193,6 +3193,15 @@ export const generatedOpenApiDocument: OpenAPIDocument = {
             type: "string",
             default: "24h",
           },
+          {
+            name: "freshness",
+            in: "query",
+            required: false,
+            description:
+              "When true, each contract entry includes an opt-in `freshness`\nobject measuring how far its synced ledger lags behind the\nfreshest comparable contract on the same network (issue #994).\n",
+            type: "string",
+            default: "false",
+          },
         ],
       },
     },
