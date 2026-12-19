@@ -54,19 +54,33 @@ export async function runCheck(options = {}) {
   const failures = [];
   let minTtlFound = null;
   let storageCount = 0;
+  let storagePages = 0;
+  let storageFetchFailed = false;
   let healthScore = null;
 
-  // 2. Check storage TTL if minTtlLedgers > 0 or to discover minTtl
-  const storageRes = await fetchImpl(`${apiUrl}/api/v1/contracts/${contractId}/storage?limit=200`, { headers });
-  if (storageRes.ok) {
-    const storageData = await storageRes.json();
-    const entries = storageData.storage ?? [];
-    storageCount = entries.length;
-    log(`[sorolens-check] Retrieved ${storageCount} storage entries`);
+  // 2. Check storage TTL across all pages via next_cursor
+  const seenCursors = new Set();
+  let cursor = '';
 
-    if (minTtlLedgers > 0 && entries.length === 0) {
-      failures.push('Unable to measure remaining TTL: contract returned no storage entries');
+  while (true) {
+    const storageUrl = cursor
+      ? `${apiUrl}/api/v1/contracts/${contractId}/storage?limit=200&cursor=${encodeURIComponent(cursor)}`
+      : `${apiUrl}/api/v1/contracts/${contractId}/storage?limit=200`;
+
+    const storageRes = await fetchImpl(storageUrl, { headers });
+    if (!storageRes.ok) {
+      storageFetchFailed = true;
+      if (minTtlLedgers > 0) {
+        const pageSuffix = storagePages > 0 ? ` (page ${storagePages + 1})` : '';
+        failures.push(`Failed to fetch contract storage${pageSuffix}: ${storageRes.status} ${storageRes.statusText}`);
+      }
+      break;
     }
+
+    const storageData = await storageRes.json();
+    const entries = Array.isArray(storageData.storage) ? storageData.storage : [];
+    storagePages += 1;
+    storageCount += entries.length;
 
     for (const entry of entries) {
       const label = `${entry.durability ?? 'unknown'}, key: ${entry.key_xdr?.slice(0, 16)}...`;
@@ -101,8 +115,26 @@ export async function runCheck(options = {}) {
         failures.push(`Storage entry (${label}) has ${ledgersRemaining} ledgers remaining, below threshold ${minTtlLedgers}`);
       }
     }
-  } else if (minTtlLedgers > 0) {
-    failures.push(`Failed to fetch contract storage: ${storageRes.status} ${storageRes.statusText}`);
+
+    const rawNextCursor = storageData.next_cursor;
+    const nextCursor = typeof rawNextCursor === 'string' ? rawNextCursor.trim() : '';
+    if (!nextCursor) {
+      break;
+    }
+    if (seenCursors.has(nextCursor)) {
+      failures.push(`Storage pagination stopped: repeated next_cursor "${nextCursor}" after ${storagePages} page(s)`);
+      break;
+    }
+    seenCursors.add(nextCursor);
+    cursor = nextCursor;
+  }
+
+  if (storagePages > 0) {
+    const pageDetail = storagePages === 1 ? '' : ` across ${storagePages} pages`;
+    log(`[sorolens-check] Retrieved ${storageCount} storage entries${pageDetail}`);
+    if (!storageFetchFailed && minTtlLedgers > 0 && storageCount === 0) {
+      failures.push('Unable to measure remaining TTL: contract returned no storage entries');
+    }
   }
 
   // 3. Check health score if minHealthScore > 0 or for metrics
@@ -166,6 +198,7 @@ export async function runCheck(options = {}) {
     }
     const err = new Error(`sorolens-check failed with ${failures.length} threshold violation(s):\n${failures.join('\n')}`);
     err.failures = failures;
+    err.outputs = outputs;
     throw err;
   }
 
